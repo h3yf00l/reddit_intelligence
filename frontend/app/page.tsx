@@ -18,6 +18,7 @@ export default function Home() {
   const [password, setPassword] = useState('');
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
   const [authMessage, setAuthMessage] = useState('');
+  const [resendingConfirmation, setResendingConfirmation] = useState(false);
   const [sub, setSub] = useState('AskReddit');
   const [limit, setLimit] = useState(200);
   const [result, setResult] = useState<Report | null>(null);
@@ -45,10 +46,37 @@ export default function Home() {
     if (!supabase) return setAuthMessage('Add the frontend Supabase environment variables and restart Next.js.');
     const action = authMode === 'signin'
       ? await supabase.auth.signInWithPassword({ email, password })
-      : await supabase.auth.signUp({ email, password });
+      : await supabase.auth.signUp({
+          email,
+          password,
+          options: { emailRedirectTo: window.location.origin },
+        });
     if (action.error) setAuthMessage(action.error.message);
-    else if (authMode === 'signup' && !action.data.session) setAuthMessage('Account created. Check your email to confirm, then sign in.');
+    else if (authMode === 'signup' && !action.data.session) setAuthMessage('Account created. Confirm your email before signing in. Check your inbox and spam folder.');
     else setAuthMessage('Signed in successfully.');
+  }
+
+  async function resendConfirmation() {
+    if (!supabase || !email.trim()) {
+      setAuthMessage('Enter your email address first.');
+      return;
+    }
+    setResendingConfirmation(true);
+    setAuthMessage('');
+    try {
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email: email.trim(),
+        options: { emailRedirectTo: window.location.origin },
+      });
+      setAuthMessage(error
+        ? error.message
+        : 'Confirmation email requested. Check your inbox and spam folder. The link will return to this site.');
+    } catch (e) {
+      setAuthMessage(e instanceof Error ? e.message : 'Could not resend the confirmation email.');
+    } finally {
+      setResendingConfirmation(false);
+    }
   }
 
   async function apiFetch(path: string, init: RequestInit = {}, activeSession = session) {
@@ -111,6 +139,7 @@ export default function Home() {
       <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">Sign in to save scans</h2><p className="mt-1 text-sm text-slate-400">You can preview synthetic demo scans without signing in.</p></div><div className="flex gap-2"><button onClick={() => setAuthMode('signin')} className={`rounded-lg px-3 py-2 text-sm ${authMode === 'signin' ? 'bg-violet-500' : 'bg-slate-800'}`}>Sign in</button><button onClick={() => setAuthMode('signup')} className={`rounded-lg px-3 py-2 text-sm ${authMode === 'signup' ? 'bg-violet-500' : 'bg-slate-800'}`}>Create account</button></div></div>
       <form onSubmit={authSubmit} className="mt-4 grid gap-3 md:grid-cols-[1fr_1fr_auto]"><input type="email" required placeholder="Email" value={email} onChange={e => setEmail(e.target.value)} className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-3"/><input type="password" required minLength={6} placeholder="Password (6+ characters)" value={password} onChange={e => setPassword(e.target.value)} className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-3"/><button className="rounded-lg bg-violet-500 px-5 py-3 font-semibold">{authMode === 'signin' ? 'Sign in' : 'Create account'}</button></form>
       {authMessage && <p className="mt-3 text-sm text-slate-300">{authMessage}</p>}
+      <button type="button" onClick={resendConfirmation} disabled={resendingConfirmation || !email.trim()} className="mt-3 rounded-lg border border-slate-700 px-3 py-2 text-sm text-violet-200 disabled:opacity-40">{resendingConfirmation ? 'Sending…' : 'Resend confirmation email'}</button>
       {!supabase && <p className="mt-2 text-xs text-amber-200">Supabase frontend keys are not configured yet. Follow the setup guide.</p>}
     </section>}
 
