@@ -16,7 +16,7 @@ from supabase import Client
 load_dotenv()
 
 from app.analyzers.eligibility import summarize_authors
-from app.core import get_admin_client, require_user
+from app.core import get_user_client, require_user
 from app.providers.factory import get_scan_provider, provider_status
 from app.providers.mock import MockProvider
 from app.providers.reddit import RedditAPIError
@@ -102,7 +102,7 @@ async def preview_scan(req: ScanRequest):
 @app.post("/api/scans")
 async def create_scan(req: ScanRequest, user: dict[str, Any] = Depends(require_user)):
     subreddit = normalize_subreddit(req.subreddit)
-    db: Client = get_admin_client()
+    db: Client = get_user_client(user["access_token"])
     now = datetime.now(timezone.utc).isoformat()
     scan_id: str | None = None
     active_provider: Any = None
@@ -160,7 +160,7 @@ async def create_scan(req: ScanRequest, user: dict[str, Any] = Depends(require_u
 
 @app.get("/api/scans")
 async def list_scans(user: dict[str, Any] = Depends(require_user), limit: int = 50):
-    db = get_admin_client()
+    db = get_user_client(user["access_token"])
     try:
         result = db.table("scans").select("id,status,provider_mode,requested_post_limit,posts_collected,unique_authors,statistics,created_at,completed_at,subreddits(name)").eq("owner_id", user["id"]).order("created_at", desc=True).limit(max(1, min(limit, 100))).execute()
         return {"items": result.data or []}
@@ -170,7 +170,7 @@ async def list_scans(user: dict[str, Any] = Depends(require_user), limit: int = 
 
 @app.get("/api/scans/{scan_id}")
 async def get_scan(scan_id: str, user: dict[str, Any] = Depends(require_user)):
-    db = get_admin_client()
+    db = get_user_client(user["access_token"])
     try:
         result = db.table("scans").select("*,subreddits(name),author_snapshots(username,account_age_days,post_karma,comment_karma,combined_karma,synthetic,captured_at)").eq("id", scan_id).eq("owner_id", user["id"]).maybe_single().execute()
         if not result.data:
@@ -184,7 +184,7 @@ async def get_scan(scan_id: str, user: dict[str, Any] = Depends(require_user)):
 
 @app.get("/api/scans/{scan_id}/export.csv")
 async def export_scan(scan_id: str, user: dict[str, Any] = Depends(require_user)):
-    db = get_admin_client()
+    db = get_user_client(user["access_token"])
     try:
         scan = db.table("scans").select("id,subreddits(name)").eq("id", scan_id).eq("owner_id", user["id"]).maybe_single().execute()
         if not scan.data:
