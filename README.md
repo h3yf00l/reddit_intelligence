@@ -61,10 +61,9 @@ The backend requires these environment variables:
 
 - `SUPABASE_URL`
 - `SUPABASE_ANON_KEY`
-- `SUPABASE_SERVICE_ROLE_KEY` — backend only; never expose this key in a `NEXT_PUBLIC_*` variable or commit it.
 - `CORS_ORIGINS` — comma-separated deployed frontend origins.
 
-The browser uses only the Supabase publishable/anon key. Never put the service-role key in frontend settings.
+The browser and backend use the Supabase publishable/anon key. For database reads and writes, the backend forwards the signed-in user's access token to PostgREST, so database access is subject to the user's RLS policies. This avoids a service-role secret entirely.
 
 ## Reddit API safety gate
 
@@ -94,7 +93,7 @@ Create a Python web service from this repository with:
 - Region: Singapore (or the nearest supported region)
 - Plan: Free
 
-Configure the backend environment variables in Render's secret/environment settings. Set `CORS_ORIGINS` to the deployed Vercel origin. Keep both Reddit live flags false.
+Configure `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `CORS_ORIGINS` in Render's environment settings. No service-role key is required. Set `CORS_ORIGINS` to the deployed Vercel origin. Keep both Reddit live flags false.
 
 ## Tests
 
